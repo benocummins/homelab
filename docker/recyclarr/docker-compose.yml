@@ -22,11 +22,289 @@ services:
         ipv4_address: ${RECYCLARR_PRIVATE_IP}
         mac_address: ${RECYCLARR_MAC}
 
+# The Recyclarr configs are inlined with `content:` on purpose. Dockhand only ships the
+# compose file to the target host, so `file: ./configs/...` bind sources don't exist
+# there and the deploy fails. Inline content goes in through the Docker API instead.
 configs:
   recyclarr_sonarr:
-    file: ./configs/sonarr.yml
+    content: |
+      sonarr:
+        sonarr-main:
+          base_url: !env_var SONARR_URL
+          api_key: !env_var SONARR_API_KEY
+
+          # One set of file-size limits per Sonarr, so only one type here.
+          quality_definition:
+            type: series
+            # The guide sets "preferred" near the max (995 MB/min), so when two releases tie on
+            # quality and score Sonarr picks the biggest one. Pull preferred down so ties go to
+            # the smaller file (~1 GB per 42-min episode at 1080p). Max stays at the guide value.
+            # Mins are lowered so good x265 encodes (~350-600 MB per episode) aren't rejected
+            # as "too small"; the guide's Bluray-1080p min alone is ~2.1 GB per episode.
+            qualities:
+              - name: WEBDL-1080p
+                min: 5
+                preferred: 25
+              - name: WEBRip-1080p
+                min: 5
+                preferred: 25
+              - name: HDTV-1080p
+                min: 5
+                preferred: 25
+              - name: Bluray-1080p
+                min: 5
+                preferred: 25
+              - name: WEBDL-720p
+                min: 3
+                preferred: 15
+              - name: WEBRip-720p
+                min: 3
+                preferred: 15
+              - name: Bluray-720p
+                min: 3
+                preferred: 15
+
+          quality_profiles:
+            # 1. Main profile for everything: 1080p, storage over quality.
+            # Built on TRaSH WEB-1080p scoring, with three changes:
+            #  - every 1080p source (WEB, Bluray, HDTV) sits in one group, so the custom format
+            #    score decides instead of the source, and nothing below 1080p is allowed
+            #  - x265 scores above every WEB tier (see custom_formats), so a 1080p x265 release
+            #    wins over a 3-4 GB x264 one and Tdarr has nothing to do
+            #  - upgrades stop once an x265 copy is in place (until_score)
+            # Old shows that only exist in SD go on "SD or better" by hand.
+            - trash_id: 72dae194fc92bf828f32cde7744e51a1 # WEB-1080p
+              name: 1080p Compact
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: 1080p
+                until_score: 2500
+              min_format_score: 0
+              qualities:
+                - name: 1080p
+                  qualities:
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                    - Bluray-1080p
+                    - HDTV-1080p
+
+            # 2. Anime: TRaSH scoring, Remux removed
+            - trash_id: 20e0fc959f1f1704bed501f23bdae76f # [Anime] Remux-1080p
+              name: Anime 1080p
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: Bluray-1080p
+              qualities:
+                - name: Bluray-1080p
+                - name: WEB 1080p
+                  qualities:
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                - name: Bluray-720p
+                - name: WEB 720p
+                  qualities:
+                    - WEBDL-720p
+                    - WEBRip-720p
+
+            # 3. Old shows that only exist in SD. Accepts SD, upgrades if better appears.
+            - name: SD or better
+              upgrade:
+                allowed: true
+                until_quality: Bluray-1080p
+              qualities:
+                - name: Bluray-1080p
+                - name: WEB 1080p
+                  qualities:
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                - name: HDTV-1080p
+                - name: Bluray-720p
+                - name: WEB 720p
+                  qualities:
+                    - WEBDL-720p
+                    - WEBRip-720p
+                - name: HDTV-720p
+                - name: DVD
+                - name: WEB 480p
+                  qualities:
+                    - WEBDL-480p
+                    - WEBRip-480p
+                - name: SDTV
+              # Only the two groups with decisions in them. Everything else syncs by default.
+          custom_formats:
+            # Penalize multi-language releases on the main profile only.
+            # Anime often only comes as MULTi/dual audio, so it is left alone.
+            - trash_ids:
+                - 7ba05c6e0e14e793538174c679126996 # MULTi
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: -100
+
+            # TRaSH blocks 1080p x265 for quality reasons (re-encodes). Here storage wins,
+            # so x265 is preferred instead: +2500 beats every WEB tier (max 1700).
+            - trash_ids:
+                - 47435ece6b99a0b477caf360e79ba0bb # x265 (HD)
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: 2500
+
+            # LQ blocks common small x265 groups (MeGusta, PSA, Pahe). Make it a nudge instead:
+            # LQ x264 still falls below 0 and is rejected, LQ x265 (2500 - 500) is allowed.
+            - trash_ids:
+                - 9c11cd3f07101cdba90a2d81cf0e56b4 # LQ
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: -500
+
+          custom_format_groups:
+            skip:
+              - 158188097a58d7687dee647e04af0da3 # Golden Rule HD (x265), replaced by custom_formats above
+            add:
+              - trash_id: 74aff4168620ed49dcc67e92b2c2a5b4 # Language Profiles
+                # To stop penalizing dubbed releases, uncomment:
+                # exclude:
+                #   - ae575f95ab639ba5d15f663bf019e3e8  # Language: Not Original
+
   recyclarr_radarr:
-    file: ./configs/radarr.yml
+    content: |
+      radarr:
+        radarr-main:
+          base_url: !env_var RADARR_URL
+          api_key: !env_var RADARR_API_KEY
+
+          # One set of file-size limits per Radarr, so only one type here.
+          quality_definition:
+            type: movie
+            # Same idea as Sonarr: the guide prefers the biggest file on ties (1999 MB/min).
+            # Preferred ~35 MB/min is ~4 GB for a 2-hour 1080p movie. Mins are lowered so good
+            # x265 encodes aren't rejected as too small. Max stays at the guide value.
+            qualities:
+              - name: Bluray-1080p
+                min: 5
+                preferred: 35
+              - name: WEBDL-1080p
+                min: 5
+                preferred: 30
+              - name: WEBRip-1080p
+                min: 5
+                preferred: 30
+              - name: HDTV-1080p
+                min: 5
+                preferred: 30
+              - name: Bluray-720p
+                min: 3
+                preferred: 15
+              - name: WEBDL-720p
+                min: 3
+                preferred: 15
+              - name: WEBRip-720p
+                min: 3
+                preferred: 15
+
+          quality_profiles:
+            # 1. Main profile for everything: 1080p, storage over quality.
+            # Built on TRaSH HD Bluray + WEB scoring, with three changes:
+            #  - every 1080p source sits in one group, so the custom format score decides
+            #    instead of the source, and nothing below 1080p is allowed
+            #  - x265 scores above every Bluray/WEB tier (see custom_formats), so a 1080p x265
+            #    release wins and Tdarr has nothing to do
+            #  - upgrades stop once an x265 copy is in place (until_score)
+            # Old movies that only exist in SD go on "SD or better" by hand.
+            - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
+              name: 1080p Compact
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: 1080p
+                until_score: 2500
+              min_format_score: 0
+              qualities:
+                - name: 1080p
+                  qualities:
+                    - Bluray-1080p
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                    - HDTV-1080p
+
+            # 2. Anime: TRaSH scoring, Remux removed
+            - trash_id: 722b624f9af1e492284c4bc842153a38 # [Anime] Remux-1080p
+              name: Anime 1080p
+              reset_unmatched_scores:
+                enabled: true
+              upgrade:
+                allowed: true
+                until_quality: Bluray-1080p
+              qualities:
+                - name: Bluray-1080p
+                - name: WEB 1080p
+                  qualities:
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                - name: Bluray-720p
+                - name: WEB 720p
+                  qualities:
+                    - WEBDL-720p
+                    - WEBRip-720p
+
+            # 3. Old movies that only exist in SD. Accepts SD, upgrades if better appears.
+            - name: SD or better
+              upgrade:
+                allowed: true
+                until_quality: Bluray-1080p
+              qualities:
+                - name: Bluray-1080p
+                - name: WEB 1080p
+                  qualities:
+                    - WEBDL-1080p
+                    - WEBRip-1080p
+                - name: HDTV-1080p
+                - name: Bluray-720p
+                - name: WEB 720p
+                  qualities:
+                    - WEBDL-720p
+                    - WEBRip-720p
+                - name: HDTV-720p
+                - name: Bluray-576p
+                - name: Bluray-480p
+                - name: DVD
+                - name: WEB 480p
+                  qualities:
+                    - WEBDL-480p
+                    - WEBRip-480p
+                - name: SDTV
+              # Only the two groups with decisions in them. Everything else syncs by default.
+          custom_formats:
+            # Penalize multi-language releases on the main profile only.
+            # Anime often only comes as MULTi/dual audio, so it is left alone.
+            - trash_ids:
+                - 4b900e171accbfb172729b63323ea8ca # MULTi
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: -100
+
+            # TRaSH blocks 1080p x265 for quality reasons (re-encodes). Here storage wins,
+            # so x265 is preferred instead: +2500 beats every tier (max 1800).
+            - trash_ids:
+                - dc98083864ea246d05a42df0d05f81cc # x265 (HD)
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: 2500
+
+            # LQ blocks common small x265 groups. Make it a nudge, not a block.
+            - trash_ids:
+                - 90a6f9a284dff5103f6346090e6280c8 # LQ
+              assign_scores_to:
+                - name: 1080p Compact
+                  score: -500
+
+          custom_format_groups:
+            skip:
+              - f8bf8eab4617f12dfdbd16303d8da245 # Golden Rule HD (x265), replaced by custom_formats above
 
 networks:
   lan:
