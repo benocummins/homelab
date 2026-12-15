@@ -1,7 +1,7 @@
 {
   "_id": "hevcShrinkGpu",
   "name": "HEVC shrink (GPU, auto NVENC/QSV)",
-  "description": "Re-encode non-HEVC video over 4 Mbps to HEVC on whichever GPU the node has. Audio and subtitles are copied untouched (no added audio streams). Keeps the original if the result is not at least 8% smaller or the duration changed.",
+  "description": "Re-encode non-HEVC video over 4 Mbps to HEVC on the node's GPU (NVENC, else QSV, else fail; never CPU). Audio and subtitles are copied untouched (no added audio streams). Keeps the original if the result is not at least 8% smaller or the duration changed.",
   "tags": "",
   "flowPlugins": [
     {
@@ -68,14 +68,56 @@
       }
     },
     {
-      "name": "HEVC on GPU (NVENC or QSV)",
+      "name": "Node has NVENC?",
       "sourceRepo": "Community",
-      "pluginName": "ffmpegCommandSetVideoEncoder",
+      "pluginName": "checkNodeHardwareEncoder",
       "version": "1.0.0",
-      "id": "enc",
+      "id": "hwnv",
       "position": {
         "x": 300,
         "y": 400
+      },
+      "inputsDB": {
+        "hardwareEncoder": "hevc_nvenc"
+      }
+    },
+    {
+      "name": "Node has QSV?",
+      "sourceRepo": "Community",
+      "pluginName": "checkNodeHardwareEncoder",
+      "version": "1.0.0",
+      "id": "hwqsv",
+      "position": {
+        "x": 600,
+        "y": 450
+      },
+      "inputsDB": {
+        "hardwareEncoder": "hevc_qsv"
+      }
+    },
+    {
+      "name": "Fail: no GPU encoder on this node",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "failhw",
+      "position": {
+        "x": 900,
+        "y": 550
+      },
+      "inputsDB": {
+        "reason": "No NVENC or QSV encoder found on this node. Refusing to fall back to CPU (libx265)."
+      }
+    },
+    {
+      "name": "HEVC on NVENC",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetVideoEncoder",
+      "version": "1.0.0",
+      "id": "encnv",
+      "position": {
+        "x": 300,
+        "y": 500
       },
       "inputsDB": {
         "outputCodec": "hevc",
@@ -84,9 +126,31 @@
         "ffmpegQualityEnabled": "true",
         "ffmpegQuality": "26",
         "hardwareEncoding": "true",
-        "hardwareType": "auto",
         "hardwareDecoding": "false",
-        "forceEncoding": "false"
+        "forceEncoding": "false",
+        "hardwareType": "nvenc"
+      }
+    },
+    {
+      "name": "HEVC on QSV",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetVideoEncoder",
+      "version": "1.0.0",
+      "id": "encqsv",
+      "position": {
+        "x": 600,
+        "y": 550
+      },
+      "inputsDB": {
+        "outputCodec": "hevc",
+        "ffmpegPresetEnabled": "true",
+        "ffmpegPreset": "slow",
+        "ffmpegQualityEnabled": "true",
+        "ffmpegQuality": "26",
+        "hardwareEncoding": "true",
+        "hardwareDecoding": "false",
+        "forceEncoding": "false",
+        "hardwareType": "qsv"
       }
     },
     {
@@ -101,7 +165,7 @@
       },
       "inputsDB": {
         "container": "mkv",
-        "forceConform": "true"
+        "forceConform": "false"
       }
     },
     {
@@ -256,16 +320,51 @@
     {
       "source": "data",
       "sourceHandle": "1",
-      "target": "enc",
+      "target": "hwnv",
       "targetHandle": null,
-      "id": "e_data_1_enc"
+      "id": "e_data_1_hwnv"
     },
     {
-      "source": "enc",
+      "source": "hwnv",
+      "sourceHandle": "1",
+      "target": "encnv",
+      "targetHandle": null,
+      "id": "e_hwnv_1_encnv"
+    },
+    {
+      "source": "hwnv",
+      "sourceHandle": "2",
+      "target": "hwqsv",
+      "targetHandle": null,
+      "id": "e_hwnv_2_hwqsv"
+    },
+    {
+      "source": "hwqsv",
+      "sourceHandle": "1",
+      "target": "encqsv",
+      "targetHandle": null,
+      "id": "e_hwqsv_1_encqsv"
+    },
+    {
+      "source": "hwqsv",
+      "sourceHandle": "2",
+      "target": "failhw",
+      "targetHandle": null,
+      "id": "e_hwqsv_2_failhw"
+    },
+    {
+      "source": "encnv",
       "sourceHandle": "1",
       "target": "mkv",
       "targetHandle": null,
-      "id": "e_enc_1_mkv"
+      "id": "e_encnv_1_mkv"
+    },
+    {
+      "source": "encqsv",
+      "sourceHandle": "1",
+      "target": "mkv",
+      "targetHandle": null,
+      "id": "e_encqsv_1_mkv"
     },
     {
       "source": "mkv",

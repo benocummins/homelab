@@ -16,18 +16,21 @@ path translators are needed.
 1. Skip files that are already HEVC.
 2. Skip files under 4 Mbps overall. They are already small (often already re-encoded), so another
    pass saves little and costs quality. Sonarr/Radarr prefer x265 on grab, so most new files skip Tdarr entirely.
-3. Re-encode video to HEVC with `hardwareType: auto`. A GPU worker picks NVENC on host01
-   and QSV (then VAAPI) on host02. Quality is constant QP 26 (NVENC) / `global_quality 26` (QSV), preset `slow`.
+3. Pick the encoder for the node running the job: NVENC if the node has it, else QSV, else the
+   job fails. It never falls back to CPU (libx265). Quality is constant QP 26 (NVENC) /
+   `global_quality 26` (QSV), preset `slow`. Decoding stays on the CPU for compatibility.
 4. Copy audio and subtitles untouched, drop data streams, write MKV.
    No audio streams are added, which was the duplicate DD+ 5.1 problem in the old flows.
+   Streams MKV can't hold (MP4 `mov_text` subtitles) make the job fail instead of being
+   silently dropped, so the original is kept.
 5. Safety checks before anything is replaced:
    - Duration must be within 99-101% of the original, otherwise the job fails and the original stays.
    - Size must be 15-92% of the original. Under 15% fails as suspicious, over 92% keeps the original.
 
-CPU transcode workers are set to 0 on both nodes. On a CPU worker the flow would fall back
-to libx265, which is far too slow on this hardware.
+CPU transcode workers are set to 0 on both nodes, and the flow itself refuses CPU encoding
+(libx265 is far too slow on this hardware).
 
-To tune size vs quality, edit the `HEVC on GPU` plugin in the UI: higher quality number = smaller file.
+To tune size vs quality, edit both `HEVC on NVENC` and `HEVC on QSV` plugins in the UI: higher quality number = smaller file.
 26 is a sensible start for 1080p TV on 1080p screens. Try 24 for movies you care about.
 
 ## Authentication
