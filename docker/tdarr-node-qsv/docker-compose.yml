@@ -1,0 +1,38 @@
+# Tdarr node on host02 (i7-7820HQ). Uses the Intel HD 630 iGPU through Quick Sync
+# (hevc_qsv, falls back to hevc_vaapi). The GeForce 940MX has no NVENC block, so it
+# is not used here. Media comes from host01 over NFS.
+name: tdarr-node-qsv
+services:
+  tdarr-node:
+    image: ghcr.io/haveagitgat/tdarr_node:3.13.00
+    container_name: tdarr-node-qsv
+    volumes:
+      - /opt/docker/tdarr-node-qsv/configs:/app/configs
+      - /opt/docker/tdarr-node-qsv/logs:/app/logs
+      - /mnt/fx_media:/media
+      - /tmp/tdarr:/temp
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      - TZ=America/New_York
+      - PUID=1000
+      - PGID=1000
+      - nodeName=${NODE_NAME:-tdarr-node-qsv}
+      - serverURL=http://${SERVER_PRIVATE_IP}:8266
+      - nodeType=mapped
+      - transcodegpuWorkers=${TRANSCODE_GPU_WORKERS:-1}
+      - transcodecpuWorkers=0
+      - healthcheckgpuWorkers=0
+      - healthcheckcpuWorkers=${HEALTHCHECK_CPU_WORKERS:-1}
+      # Lower priority than host01, which has the media on local disk.
+      - priority=1
+      - apiKey=${TDARR_API_KEY:?set TDARR_API_KEY (same as the server) in Dockhand}
+    networks:
+      lan:
+        ipv4_address: ${NODE_PRIVATE_IP}
+        mac_address: ${NODE_MAC}
+    restart: unless-stopped
+
+networks:
+  lan:
+    external: true

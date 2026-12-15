@@ -1,0 +1,34 @@
+name: tdarr-server
+services:
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:3.13.00
+    container_name: tdarr-server
+    volumes:
+      - /opt/docker/tdarr-server/server:/app/server
+      - /opt/docker/tdarr-server/configs:/app/configs
+      - /opt/docker/tdarr-server/logs:/app/logs
+      - /mnt/fx_media:/media
+      # Same container path as the nodes' cache. The server only checks it exists.
+      - /tmp/tdarr:/temp
+    environment:
+      - TZ=America/New_York
+      - PUID=1000
+      - PGID=1000
+      - serverIP=${TDARR_SERVER_PRIVATE_IP}
+      - serverPort=8266
+      - webUIPort=8265
+      # Auth is on. Both values live in Dockhand, never in Git. The stack refuses to
+      # start without them. seededAdminPassword creates the `admin` user on first
+      # start only (3.12.00+), so nobody on the LAN can claim the first account.
+      - auth=true
+      - seededApiKey=${TDARR_API_KEY:?set TDARR_API_KEY (tapi_...) in Dockhand}
+      - seededAdminPassword=${TDARR_ADMIN_PASSWORD:?set TDARR_ADMIN_PASSWORD in Dockhand}
+    networks:
+      lan:
+        ipv4_address: ${TDARR_SERVER_PRIVATE_IP}
+        mac_address: ${TDARR_SERVER_MAC}
+    restart: unless-stopped
+
+networks:
+  lan:
+    external: true

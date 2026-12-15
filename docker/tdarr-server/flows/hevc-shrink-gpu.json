@@ -1,0 +1,426 @@
+{
+  "_id": "hevcShrinkGpu",
+  "name": "HEVC shrink (GPU, auto NVENC/QSV)",
+  "description": "Re-encode non-HEVC video over 4 Mbps to HEVC on the node's GPU (NVENC, else QSV, else fail; never CPU). Audio and subtitles are copied untouched (no added audio streams). Keeps the original if the result is not at least 8% smaller or the duration changed.",
+  "tags": "",
+  "flowPlugins": [
+    {
+      "name": "Input File",
+      "sourceRepo": "Community",
+      "pluginName": "inputFile",
+      "version": "1.0.0",
+      "id": "in",
+      "position": {
+        "x": 500,
+        "y": 0
+      }
+    },
+    {
+      "name": "Already HEVC? (skip)",
+      "sourceRepo": "Community",
+      "pluginName": "checkVideoCodec",
+      "version": "1.0.0",
+      "id": "hevc",
+      "position": {
+        "x": 500,
+        "y": 100
+      },
+      "inputsDB": {
+        "codec": "hevc"
+      }
+    },
+    {
+      "name": "Already small? (under 4 Mbps overall, skip)",
+      "sourceRepo": "Community",
+      "pluginName": "checkOverallBitrate",
+      "version": "1.0.0",
+      "id": "br",
+      "position": {
+        "x": 300,
+        "y": 150
+      },
+      "inputsDB": {
+        "unit": "kbps",
+        "greaterThan": "0",
+        "lessThan": "4000"
+      }
+    },
+    {
+      "name": "Start FFmpeg command",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandStart",
+      "version": "1.0.0",
+      "id": "start",
+      "position": {
+        "x": 300,
+        "y": 200
+      }
+    },
+    {
+      "name": "Remove data streams",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandRemoveDataStreams",
+      "version": "1.0.0",
+      "id": "data",
+      "position": {
+        "x": 300,
+        "y": 300
+      }
+    },
+    {
+      "name": "Node has NVENC?",
+      "sourceRepo": "Community",
+      "pluginName": "checkNodeHardwareEncoder",
+      "version": "1.0.0",
+      "id": "hwnv",
+      "position": {
+        "x": 300,
+        "y": 400
+      },
+      "inputsDB": {
+        "hardwareEncoder": "hevc_nvenc"
+      }
+    },
+    {
+      "name": "Node has QSV?",
+      "sourceRepo": "Community",
+      "pluginName": "checkNodeHardwareEncoder",
+      "version": "1.0.0",
+      "id": "hwqsv",
+      "position": {
+        "x": 600,
+        "y": 450
+      },
+      "inputsDB": {
+        "hardwareEncoder": "hevc_qsv"
+      }
+    },
+    {
+      "name": "Fail: no GPU encoder on this node",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "failhw",
+      "position": {
+        "x": 900,
+        "y": 550
+      },
+      "inputsDB": {
+        "reason": "No NVENC or QSV encoder found on this node. Refusing to fall back to CPU (libx265)."
+      }
+    },
+    {
+      "name": "HEVC on NVENC",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetVideoEncoder",
+      "version": "1.0.0",
+      "id": "encnv",
+      "position": {
+        "x": 300,
+        "y": 500
+      },
+      "inputsDB": {
+        "outputCodec": "hevc",
+        "ffmpegPresetEnabled": "true",
+        "ffmpegPreset": "slow",
+        "ffmpegQualityEnabled": "true",
+        "ffmpegQuality": "26",
+        "hardwareEncoding": "true",
+        "hardwareDecoding": "false",
+        "forceEncoding": "false",
+        "hardwareType": "nvenc"
+      }
+    },
+    {
+      "name": "HEVC on QSV",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetVideoEncoder",
+      "version": "1.0.0",
+      "id": "encqsv",
+      "position": {
+        "x": 600,
+        "y": 550
+      },
+      "inputsDB": {
+        "outputCodec": "hevc",
+        "ffmpegPresetEnabled": "true",
+        "ffmpegPreset": "slow",
+        "ffmpegQualityEnabled": "true",
+        "ffmpegQuality": "26",
+        "hardwareEncoding": "true",
+        "hardwareDecoding": "false",
+        "forceEncoding": "false",
+        "hardwareType": "qsv"
+      }
+    },
+    {
+      "name": "MKV container",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandSetContainer",
+      "version": "1.0.0",
+      "id": "mkv",
+      "position": {
+        "x": 300,
+        "y": 500
+      },
+      "inputsDB": {
+        "container": "mkv",
+        "forceConform": "false"
+      }
+    },
+    {
+      "name": "Execute",
+      "sourceRepo": "Community",
+      "pluginName": "ffmpegCommandExecute",
+      "version": "1.0.0",
+      "id": "exec",
+      "position": {
+        "x": 300,
+        "y": 600
+      }
+    },
+    {
+      "name": "Same duration? (99-101%)",
+      "sourceRepo": "Community",
+      "pluginName": "compareFileDurationRatio",
+      "version": "1.0.0",
+      "id": "dur",
+      "position": {
+        "x": 300,
+        "y": 700
+      },
+      "inputsDB": {
+        "greaterThan": "99",
+        "lessThan": "101"
+      }
+    },
+    {
+      "name": "Smaller? (15-92% of original)",
+      "sourceRepo": "Community",
+      "pluginName": "compareFileSizeRatio",
+      "version": "2.0.0",
+      "id": "size",
+      "position": {
+        "x": 300,
+        "y": 800
+      },
+      "inputsDB": {
+        "greaterThan": "15",
+        "lessThan": "92"
+      }
+    },
+    {
+      "name": "Replace original",
+      "sourceRepo": "Community",
+      "pluginName": "replaceOriginalFile",
+      "version": "1.0.0",
+      "id": "replace",
+      "position": {
+        "x": 300,
+        "y": 900
+      }
+    },
+    {
+      "name": "Not worth it: keep original",
+      "sourceRepo": "Community",
+      "pluginName": "setWorkingFile",
+      "version": "1.0.0",
+      "id": "keep",
+      "position": {
+        "x": 600,
+        "y": 900
+      },
+      "inputsDB": {
+        "source": "originalFile"
+      }
+    },
+    {
+      "name": "Fail: output suspiciously small",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "failsmall",
+      "position": {
+        "x": 0,
+        "y": 900
+      },
+      "inputsDB": {
+        "reason": "Output under 15% of original size, kept original. Check the job report."
+      }
+    },
+    {
+      "name": "Fail: duration mismatch",
+      "sourceRepo": "Community",
+      "pluginName": "failFlow",
+      "version": "1.0.0",
+      "id": "faildur",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "inputsDB": {
+        "reason": "Output duration differs from original by more than 1%, kept original."
+      }
+    },
+    {
+      "name": "Nothing to do",
+      "sourceRepo": "Community",
+      "pluginName": "replaceOriginalFile",
+      "version": "1.0.0",
+      "id": "skip",
+      "position": {
+        "x": 750,
+        "y": 200
+      }
+    }
+  ],
+  "flowEdges": [
+    {
+      "source": "in",
+      "sourceHandle": "1",
+      "target": "hevc",
+      "targetHandle": null,
+      "id": "e_in_1_hevc"
+    },
+    {
+      "source": "hevc",
+      "sourceHandle": "1",
+      "target": "skip",
+      "targetHandle": null,
+      "id": "e_hevc_1_skip"
+    },
+    {
+      "source": "hevc",
+      "sourceHandle": "2",
+      "target": "br",
+      "targetHandle": null,
+      "id": "e_hevc_2_br"
+    },
+    {
+      "source": "br",
+      "sourceHandle": "1",
+      "target": "skip",
+      "targetHandle": null,
+      "id": "e_br_1_skip"
+    },
+    {
+      "source": "br",
+      "sourceHandle": "2",
+      "target": "start",
+      "targetHandle": null,
+      "id": "e_br_2_start"
+    },
+    {
+      "source": "start",
+      "sourceHandle": "1",
+      "target": "data",
+      "targetHandle": null,
+      "id": "e_start_1_data"
+    },
+    {
+      "source": "data",
+      "sourceHandle": "1",
+      "target": "hwnv",
+      "targetHandle": null,
+      "id": "e_data_1_hwnv"
+    },
+    {
+      "source": "hwnv",
+      "sourceHandle": "1",
+      "target": "encnv",
+      "targetHandle": null,
+      "id": "e_hwnv_1_encnv"
+    },
+    {
+      "source": "hwnv",
+      "sourceHandle": "2",
+      "target": "hwqsv",
+      "targetHandle": null,
+      "id": "e_hwnv_2_hwqsv"
+    },
+    {
+      "source": "hwqsv",
+      "sourceHandle": "1",
+      "target": "encqsv",
+      "targetHandle": null,
+      "id": "e_hwqsv_1_encqsv"
+    },
+    {
+      "source": "hwqsv",
+      "sourceHandle": "2",
+      "target": "failhw",
+      "targetHandle": null,
+      "id": "e_hwqsv_2_failhw"
+    },
+    {
+      "source": "encnv",
+      "sourceHandle": "1",
+      "target": "mkv",
+      "targetHandle": null,
+      "id": "e_encnv_1_mkv"
+    },
+    {
+      "source": "encqsv",
+      "sourceHandle": "1",
+      "target": "mkv",
+      "targetHandle": null,
+      "id": "e_encqsv_1_mkv"
+    },
+    {
+      "source": "mkv",
+      "sourceHandle": "1",
+      "target": "exec",
+      "targetHandle": null,
+      "id": "e_mkv_1_exec"
+    },
+    {
+      "source": "exec",
+      "sourceHandle": "1",
+      "target": "dur",
+      "targetHandle": null,
+      "id": "e_exec_1_dur"
+    },
+    {
+      "source": "dur",
+      "sourceHandle": "1",
+      "target": "size",
+      "targetHandle": null,
+      "id": "e_dur_1_size"
+    },
+    {
+      "source": "dur",
+      "sourceHandle": "2",
+      "target": "faildur",
+      "targetHandle": null,
+      "id": "e_dur_2_faildur"
+    },
+    {
+      "source": "dur",
+      "sourceHandle": "3",
+      "target": "faildur",
+      "targetHandle": null,
+      "id": "e_dur_3_faildur"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "1",
+      "target": "replace",
+      "targetHandle": null,
+      "id": "e_size_1_replace"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "2",
+      "target": "failsmall",
+      "targetHandle": null,
+      "id": "e_size_2_failsmall"
+    },
+    {
+      "source": "size",
+      "sourceHandle": "3",
+      "target": "keep",
+      "targetHandle": null,
+      "id": "e_size_3_keep"
+    }
+  ]
+}
