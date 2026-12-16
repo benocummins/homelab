@@ -18,7 +18,10 @@ path translators are needed.
    pass saves little and costs quality. Sonarr/Radarr prefer x265 on grab, so most new files skip Tdarr entirely.
 3. Pick the encoder for the node running the job: NVENC if the node has it, else QSV, else the
    job fails. It never falls back to CPU (libx265). Quality is constant QP 26 (NVENC) /
-   `global_quality 26` (QSV), preset `slow`. Decoding stays on the CPU for compatibility.
+   `global_quality 26` (QSV), preset `slow`. Decoding also runs on the GPU (`hardwareDecoding`), which takes the H.264
+   decode load off the CPU and speeds up QSV jobs. Tdarr adds `-hwaccel cuda` (NVENC) or
+   `-hwaccel qsv -hwaccel_output_format qsv` (QSV) without forcing it, so FFmpeg falls back to software decode for inputs the GPU cannot decode
+   (for example 10-bit H.264, or Xvid on QSV). If a job still fails, the safety checks below keep the original.
 4. Copy audio and subtitles untouched, drop data streams, write MKV.
    No audio streams are added, which was the duplicate DD+ 5.1 problem in the old flows.
    Streams MKV can't hold (MP4 `mov_text` subtitles) make the job fail instead of being
