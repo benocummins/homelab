@@ -126,7 +126,7 @@
         "ffmpegQualityEnabled": "true",
         "ffmpegQuality": "26",
         "hardwareEncoding": "true",
-        "hardwareDecoding": "false",
+        "hardwareDecoding": "true",
         "forceEncoding": "false",
         "hardwareType": "nvenc"
       }
@@ -148,7 +148,7 @@
         "ffmpegQualityEnabled": "true",
         "ffmpegQuality": "26",
         "hardwareEncoding": "true",
-        "hardwareDecoding": "false",
+        "hardwareDecoding": "true",
         "forceEncoding": "false",
         "hardwareType": "qsv"
       }
