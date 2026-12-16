@@ -41,6 +41,8 @@ crash.*.log
 .terraform.tfstate.lock.info
 *.tfplan
 generated.tf
+*.tfbackend
+!*.tfbackend.example
 
 # Ansible
 *.retry
