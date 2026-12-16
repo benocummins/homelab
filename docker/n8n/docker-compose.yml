@@ -1,0 +1,60 @@
+name: n8n
+services:
+  n8n:
+    image: n8nio/n8n:2.49.9
+    container_name: n8n
+    depends_on:
+      n8n-db:
+        condition: service_healthy
+    volumes:
+      - /opt/docker/n8n/data:/home/node/.n8n
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=${N8N_DB_PRIVATE_IP}
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${N8N_DB_NAME}
+      - DB_POSTGRESDB_USER=${N8N_DB_USER}
+      - DB_POSTGRESDB_PASSWORD=${N8N_DB_PASSWORD}
+      - N8N_HOST=n8n.grid.builtbyjamie.com
+      - N8N_PROTOCOL=https
+      - N8N_PORT=5678
+      - WEBHOOK_URL=https://n8n.grid.builtbyjamie.com/
+      - N8N_PROXY_HOPS=1
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - GENERIC_TIMEZONE=America/New_York
+      - TZ=America/New_York
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=336
+    networks:
+      lan:
+        ipv4_address: ${N8N_PRIVATE_IP}
+        mac_address: ${N8N_MAC}
+    restart: unless-stopped
+
+  n8n-db:
+    image: postgres:17
+    container_name: n8n-db
+    volumes:
+      - /opt/docker/n8n/db:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=${N8N_DB_NAME}
+      - POSTGRES_USER=${N8N_DB_USER}
+      - POSTGRES_PASSWORD=${N8N_DB_PASSWORD}
+    networks:
+      lan:
+        ipv4_address: ${N8N_DB_PRIVATE_IP}
+        mac_address: ${N8N_DB_MAC}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      start_period: 30s
+      start_interval: 10s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  lan:
+    external: true

@@ -25,7 +25,7 @@ I spent 15+ years in enterprise infrastructure. This repo is where I practice th
 | Host | Role | Runs |
 |---|---|---|
 | **host01** | Media and workload | Jellyfin with NVENC transcoding, the *arr stack, SABnzbd behind a Gluetun VPN, Tdarr node, RomM, Beets, ZeroByte backups |
-| **host02** | Management | Traefik, Dockhand, Homepage, Tdarr server and node |
+| **host02** | Management | Traefik, Dockhand, Homepage, Tdarr server and node, n8n with Postgres |
 
 Both hosts run Ubuntu Server 24.04 LTS. host02 mounts host01's media and backup volumes over NFS.
 
