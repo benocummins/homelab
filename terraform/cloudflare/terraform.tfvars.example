@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+# Zone IDs: Cloudflare dashboard > pick the domain > Overview, right sidebar.
+# Account ID: same sidebar, or the R2 overview page.
+account_id  = "<ACCOUNT_ID>"
+zone_id_com = "<ZONE_ID_FOR_COM>"
+zone_id_dev = "<ZONE_ID_FOR_DEV>"

@@ -1,0 +1,4 @@
+# Copy to r2.s3.tfbackend (gitignored) and fill in.
+# The account ID is on the R2 overview page in the Cloudflare dashboard.
+bucket    = "homelab-tfstate"
+endpoints = { s3 = "https://<ACCOUNT_ID>.r2.cloudflarestorage.com" }
