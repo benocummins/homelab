@@ -29,7 +29,7 @@ CLAUDE.md
 .env
 !.env.example
 
-# Terraform 
+# Terraform OpenTofu
 .terraform/
 terraform.tfstate*
 *.tfstate
@@ -43,6 +43,8 @@ crash.*.log
 generated.tf
 *.tfbackend
 !*.tfbackend.example
+*.tfplan.json
+tfplan
 
 # Ansible
 *.retry
