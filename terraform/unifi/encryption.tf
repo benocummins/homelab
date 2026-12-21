@@ -7,6 +7,11 @@ variable "state_passphrase" {
   description = "Passphrase for state and plan encryption (at least 16 characters)"
   type        = string
   sensitive   = true
+
+  # Ephemeral values are never written to saved plans, so the passphrase
+  # cannot leak through a plan file or its JSON export. The encryption block
+  # is allowed to read ephemeral inputs.
+  ephemeral = true
 }
 
 terraform {
@@ -19,9 +24,9 @@ terraform {
       keys = key_provider.pbkdf2.state
     }
 
-    # Migration only: lets OpenTofu read the existing plaintext state once.
-    # Remove this method and the fallback blocks, and set enforced = true,
-    # after the first encrypted write is confirmed.
+    # Migration only: lets OpenTofu read the existing plaintext STATE once.
+    # Remove this method and the state fallback block, and set enforced = true
+    # on state, after the first encrypted write is confirmed.
     method "unencrypted" "migrate" {}
 
     state {
@@ -31,11 +36,12 @@ terraform {
       }
     }
 
+    # Plans are always encrypted. The cutover migrates the existing state, not
+    # saved plans, so no plaintext fallback is needed here. Regenerate any
+    # saved plan files after the switch.
     plan {
-      method = method.aes_gcm.state
-      fallback {
-        method = method.unencrypted.migrate
-      }
+      method   = method.aes_gcm.state
+      enforced = true
     }
   }
 }

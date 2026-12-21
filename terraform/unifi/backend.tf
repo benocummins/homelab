@@ -4,6 +4,11 @@
 # AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables.
 #
 #   tofu init -backend-config=r2.s3.tfbackend
+#
+# CAUTION: do not use the routine init above for the FIRST move to R2. Run the
+# one-time migration from the workstation that holds the existing local state
+# (see README.md). On a fresh checkout, a routine init points at an empty R2
+# key and the next plan can propose recreating resources UniFi already has.
 terraform {
   backend "s3" {
     key    = "unifi/terraform.tfstate"
