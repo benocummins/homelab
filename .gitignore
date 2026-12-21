@@ -43,6 +43,8 @@ crash.*.log
 generated.tf
 *.tfbackend
 !*.tfbackend.example
+*.tfplan.json
+tfplan
 
 # Ansible
 *.retry
