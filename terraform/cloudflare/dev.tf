@@ -4,8 +4,11 @@ resource "cloudflare_email_routing_settings" "dev" {
   zone_id = var.zone_id_dev
 }
 
-# Cloudflare emails this address a verification link; the rule below
-# only works after that link is clicked.
+# Cloudflare emails this address a verification link. The forwarding rule
+# below is rejected (HTTP 400) until that link is clicked, so a first-time
+# apply is two steps (see README.md in this folder):
+#   1. tofu apply -target=cloudflare_email_routing_address.me
+#   2. click the link, then run a normal tofu apply
 resource "cloudflare_email_routing_address" "me" {
   account_id = var.account_id
   email      = var.forward_to
@@ -24,7 +27,7 @@ resource "cloudflare_email_routing_rule" "alerts" {
 
   actions = [{
     type  = "forward"
-    value = [var.forward_to]
+    value = [cloudflare_email_routing_address.me.email]
   }]
 
   depends_on = [cloudflare_email_routing_settings.dev]
