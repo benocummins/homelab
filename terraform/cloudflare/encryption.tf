@@ -8,6 +8,11 @@ variable "state_passphrase" {
   description = "Passphrase for state and plan encryption (at least 16 characters)"
   type        = string
   sensitive   = true
+
+  # Ephemeral values are never written to saved plans, so the passphrase
+  # cannot leak through a plan file or its JSON export. The encryption block
+  # is allowed to read ephemeral inputs.
+  ephemeral = true
 }
 
 terraform {
