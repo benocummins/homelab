@@ -1,11 +1,23 @@
-# This file is maintained automatically by "terraform init".
+# This file is maintained automatically by "tofu init".
 # Manual edits may be lost in future updates.
 
-provider "registry.terraform.io/ubiquiti-community/unifi" {
+provider "registry.opentofu.org/ubiquiti-community/unifi" {
   version     = "0.64.0"
   constraints = "~> 0.64.0"
   hashes = [
+    "h1:0QnTZOlO+3KzvBkEKd9bROIvkTp83WghtYUemUBmwS0=",
+    "h1:99vGEFhe/gBit7S8wnwYRoE/HXVrqU7EzWjbWfQrTy8=",
+    "h1:BTz6M9qSbPunAMY4hteIiw1Rt6En19PAnZpEbSQj+So=",
+    "h1:BkETuyDzcXkR1AqAy9jqLD8JgcCHrn6ifFTq+V8vwjY=",
     "h1:NPdRzyX9rwiDouEwx+WjcWTasPfPpD1OxLGqCpuWDmw=",
+    "h1:U5MiYB8r1N9LXLoCZHcVByL0AOkiMwdzRpZwbiHTS9o=",
+    "h1:Uh9fJXkszmgnYk5Zyu0zzs67n+k/KhEoEX6P7TLjNFE=",
+    "h1:Z22kubv5topi/cvF3UCHvroAAzYdtTBfwFunpbLtiOA=",
+    "h1:eUeg0xgIev4fBL+8vtuFULNxEL6cJJm+wWeOdQOdxa4=",
+    "h1:hY14hHCCMbvoBSGGpUqsp6ydypJWR3FR22WLaWvRGLM=",
+    "h1:qB/tqlWYfjINmIc07hBuQY0bYOI+n1wDm9tmTT1G60w=",
+    "h1:zgmh3lBHPBBKxlIhdGX11+JR4XkKzAgoZSGnrr0m2Jo=",
+    "h1:zjTvUdu8YvQE5weubc4m6hPI+9cph8FSfs08McWrfho=",
     "zh:07eb84940951024f52fbd525f94f6892a59f700fbf0f19f235f04a4b5a8186e2",
     "zh:0ae63a0a715176b9f871a27c450cb5b4cb8c1a17fdc3b2f43ca08c780b09fbb3",
     "zh:4a13b2fb9c96d66db7b224be11b0e534991352eba9cf32ce19a92ee4eab8e27f",
